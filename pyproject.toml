@@ -1,0 +1,25 @@
+[project]
+name = "vector-store"
+version = "0.1.0"
+description = "A uv-managed starter package for vector store experiments."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "chromadb>=1.5.7",
+    "langchain>=1.2.15",
+    "langchain-chroma>=1.1.0",
+    "langchain-community>=0.4.1",
+    "langchain-openai>=1.1.12",
+    "langchain-text-splitters>=1.1.1",
+    "pypdf>=6.9.2",
+    "python-dotenv>=1.2.2",
+    "rank-bm25>=0.2.2",
+    "rich>=14.3.3",
+]
+
+[project.scripts]
+vector-store = "vector_store:main"
+
+[build-system]
+requires = ["uv_build>=0.11.3,<0.12.0"]
+build-backend = "uv_build"
