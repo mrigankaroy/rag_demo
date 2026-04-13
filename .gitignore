@@ -13,3 +13,15 @@ wheels/
 .env
 src/.env
 .chroma/
+chroma_db/*
+.python-version
+
+#Project package
+src/chunking/__pycache__/
+src/chunking/py.typed
+src/vector_store/__pycache__/
+src/vector_store/py.typed
+src/vectorsearch/__pycache__/
+src/vectorsearch/py.typed
+
+uv.lock

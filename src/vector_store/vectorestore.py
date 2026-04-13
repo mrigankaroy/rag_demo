@@ -9,6 +9,7 @@ from langchain_openai import OpenAIEmbeddings
 
 
 DEFAULT_COLLECTION_NAME = "obr-user-guide"
+_VECTORSTORE_CACHE: dict[tuple[str, str], Chroma] = {}
 
 
 def project_root() -> Path:
@@ -54,28 +55,55 @@ class NVIDIARetrieverEmbeddings(OpenAIEmbeddings):
 def build_embeddings() -> OpenAIEmbeddings:
     load_project_env()
     return NVIDIARetrieverEmbeddings(
-        model=_get_env("NVIDIA_EMBEDDING_MODEL", "OPENAI_EMBEDDING_MODEL"),
-        base_url=_get_env("NVIDIA_LLM_BASE_URL", "NVDIA_LLM_BASE_URL"),
-        api_key=_get_env("NVIDIA_LLM_API_KEY", "OPENAI_API_KEY"),
+        model=_get_env("NVIDIA_EMBEDDING_MODEL"),
+        base_url=_get_env("NVIDIA_LLM_BASE_URL"),
+        api_key=_get_env("NVIDIA_LLM_API_KEY"),
         model_kwargs={"encoding_format": "float"},
         # NVIDIA's OpenAI-compatible endpoint expects raw text inputs rather than
         # token arrays, so we disable LangChain's pre-tokenization path.
         check_embedding_ctx_length=False,
     )
 
-def get_vectorstore() -> Chroma:
-    """Returns a persisted Chroma vector store.
-    """
 
-    embeddings = build_embeddings()
+def _vectorstore_config() -> tuple[str, str]:
     root = project_root()
     load_project_env()
     persist_location = os.getenv("VECTOR_STORE_DIR")
     persist_directory = Path(persist_location) if persist_location else root / ".chroma"
     persist_directory.mkdir(parents=True, exist_ok=True)
+    collection_name = os.getenv("VECTOR_COLLECTION_NAME", DEFAULT_COLLECTION_NAME)
+    return str(persist_directory), collection_name
 
-    return Chroma(
-        collection_name=os.getenv("VECTOR_COLLECTION_NAME", DEFAULT_COLLECTION_NAME),
-        persist_directory=str(persist_directory),
+
+def clear_vectorstore_cache() -> None:
+    """Clears the cached in-process Chroma handles."""
+
+    _VECTORSTORE_CACHE.clear()
+
+
+def get_vectorstore(*, force_reload: bool = False) -> Chroma:
+    """Returns a persisted Chroma vector store.
+
+    Reuses an existing in-process Chroma handle by default so callers work with
+    the same collection client instead of constructing a new one every time.
+    """
+
+    persist_directory, collection_name = _vectorstore_config()
+    cache_key = (persist_directory, collection_name)
+
+    if force_reload:
+        _VECTORSTORE_CACHE.pop(cache_key, None)
+
+    cached = _VECTORSTORE_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+
+    embeddings = build_embeddings()
+    vectorstore = Chroma(
+        collection_name=collection_name,
+        persist_directory=persist_directory,
         embedding_function=embeddings,
     )
+    _VECTORSTORE_CACHE[cache_key] = vectorstore
+
+    return vectorstore
